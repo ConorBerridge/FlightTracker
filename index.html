@@ -19,9 +19,9 @@
     background: var(--bg);
     color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    height: 100vh;
+    min-height: 100vh;
     width: 100vw;
-    overflow: hidden;
+    overflow-x: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -29,21 +29,22 @@
   }
   .dashboard {
     display: grid;
-    grid-template-columns: 1.25fr 1fr;
+    grid-template-columns: 1.35fr 1fr;
+    align-items: center;
     gap: 24px;
     width: 100%;
-    height: 100%;
-    max-width: 1400px;
-    max-height: 820px;
+    max-width: 1440px;
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 20px;
     padding: 24px;
     box-shadow: 0 20px 50px rgba(0,0,0,0.6);
   }
-  /* Photo Section */
+  /* Landscape Photo Section */
   .photo-panel {
     position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
     background: #070a12;
     border-radius: 14px;
     overflow: hidden;
@@ -55,7 +56,7 @@
   .photo-panel img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: none;
   }
   .no-photo {
@@ -73,7 +74,7 @@
     position: absolute;
     bottom: 10px;
     right: 12px;
-    background: rgba(11, 15, 25, 0.78);
+    background: rgba(11, 15, 25, 0.82);
     color: #cbd5e1;
     font-size: 12px;
     padding: 4px 10px;
@@ -85,13 +86,14 @@
     position: absolute;
     top: 14px;
     left: 14px;
-    background: rgba(11, 15, 25, 0.85);
+    background: rgba(11, 15, 25, 0.88);
     border: 1px solid var(--accent);
     color: var(--accent);
     font-weight: 700;
     font-size: 18px;
     padding: 8px 14px;
     border-radius: 10px;
+    z-index: 2;
   }
 
   /* Telemetry Section */
@@ -99,6 +101,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    height: 100%;
   }
   .header {
     border-bottom: 1px solid var(--border);
@@ -146,7 +149,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    margin: 16px 0;
+    margin-top: 16px;
   }
   .metric-box {
     background: rgba(11, 15, 25, 0.65);
@@ -196,16 +199,8 @@
     transition: transform 0.6s ease;
   }
 
-  /* Empty Sky State */
-  .empty-state {
-    text-align: center;
-    max-width: 520px;
-  }
-  .empty-state h1 { font-size: 32px; margin-bottom: 10px; }
-  .empty-state p { color: var(--muted); font-size: 18px; }
-
-  @media (max-width: 820px) {
-    .dashboard { grid-template-columns: 1fr; grid-template-rows: 1fr 1.2fr; padding: 14px; gap: 14px; }
+  @media (max-width: 900px) {
+    .dashboard { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
     .callsign { font-size: 38px; }
     .metric-value { font-size: 24px; }
   }
@@ -214,7 +209,7 @@
 <body>
 
 <div class="dashboard" id="dashboard">
-  <!-- Left: Aircraft Photo -->
+  <!-- Left: Landscape Aircraft Photo -->
   <div class="photo-panel">
     <div class="distance-badge" id="distanceBadge">-- mi away</div>
     <img id="planePhoto" alt="Aircraft Photo" />
@@ -266,12 +261,12 @@
 
 <script>
   // =========================================================
-  // 1. CONFIGURE YOUR LOCATION HERE (Default: Welwyn, UK)
+  // 1. CONFIGURE YOUR LOCATION HERE
   // =========================================================
   const HOME_LAT = 51.9025;
   const HOME_LON = -0.1794;
   const SEARCH_RADIUS_NM = 25;   // Search radius in Nautical Miles
-  const REFRESH_MS = 300000;       // Poll every 5 minutes 
+  const REFRESH_MS = 8000;       // Poll every 8 seconds
 
   // Common ICAO aircraft type codes mapped to readable names
   const MODEL_NAMES = {
@@ -369,7 +364,7 @@
   async function fetchClosestAircraft() {
     const endpoints = [
       `https://api.adsb.lol/v2/lat/${HOME_LAT}/lon/${HOME_LON}/dist/${SEARCH_RADIUS_NM}`,
-      `https://opendata.adsb.fi/api/v2/lat/${HOME_LAT}/lon/${HOME_LON}/dist/${SEARCH_RADIUS_NM}`
+      `https://opendata.adsb.fi/api/v3/lat/${HOME_LAT}/lon/${HOME_LON}/dist/${SEARCH_RADIUS_NM}`
     ];
 
     for (const url of endpoints) {
