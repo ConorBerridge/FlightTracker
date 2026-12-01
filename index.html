@@ -596,4 +596,39 @@
     const trackCompass = degToCompass(trackDeg);
 
     document.getElementById("callsign").textContent = callsign;
-    document.
+    document.getElementById("model").textContent = fullModel;
+    document.getElementById("regInfo").textContent = [
+      reg ? `Reg: ${reg}` : null,
+      typeCode ? `ICAO: ${typeCode}` : null,
+      hex ? `Hex: ${hex.toUpperCase()}` : null
+    ].filter(Boolean).join("  •  ");
+
+    document.getElementById("distanceBadge").textContent = `${distMiles} mi away (${bearingCompass})`;
+    document.getElementById("altitude").textContent = altFt;
+    document.getElementById("vertRate").textContent = vrText;
+    document.getElementById("speed").textContent = knots !== null ? `${knots} kts` : "--";
+    document.getElementById("speedMph").textContent = `${mph} mph`;
+
+    document.getElementById("heading").textContent = trackDeg !== null ? `${trackDeg}° ${trackCompass}` : "--";
+    document.getElementById("bearingText").textContent = `Look ${bearingCompass} (${bearingDeg}°) from home`;
+    if (trackDeg !== null) {
+      document.getElementById("headingArrow").style.transform = `rotate(${trackDeg}deg)`;
+    }
+
+    if (hex && hex !== lastHex) {
+      lastHex = hex;
+      updatePhoto(hex, reg);
+    }
+
+    const routeKey = `${hex}:${rawFlight}`;
+    if (routeKey !== lastRouteCallsign) {
+      lastRouteCallsign = routeKey;
+      updateRoute(rawFlight, reg);
+    }
+  }
+
+  refreshDashboard();
+  setInterval(refreshDashboard, REFRESH_MS);
+</script>
+</body>
+</html>
