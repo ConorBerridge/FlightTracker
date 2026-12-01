@@ -105,7 +105,7 @@
   }
   .header {
     border-bottom: 1px solid var(--border);
-    padding-bottom: 16px;
+    padding-bottom: 14px;
   }
   .status-line {
     display: flex;
@@ -115,7 +115,7 @@
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 1px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .live-dot {
     display: inline-block;
@@ -125,54 +125,107 @@
     border-radius: 50%;
     margin-right: 6px;
   }
+  .callsign-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
   .callsign {
-    font-size: 54px;
+    font-size: 50px;
     font-weight: 800;
     letter-spacing: 1px;
     line-height: 1.05;
     color: #ffffff;
   }
+  .airline-name {
+    font-size: 18px;
+    color: var(--muted);
+    font-weight: 600;
+  }
   .model-name {
-    font-size: 22px;
+    font-size: 21px;
     color: var(--accent);
     font-weight: 600;
     margin-top: 6px;
   }
   .reg-tag {
-    font-size: 15px;
+    font-size: 14px;
     color: var(--muted);
     margin-top: 4px;
+  }
+
+  /* Route Banner */
+  .route-box {
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .airport {
+    flex: 1;
+  }
+  .airport.dest {
+    text-align: right;
+  }
+  .airport-code {
+    font-size: 28px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.5px;
+  }
+  .airport-city {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 170px;
+  }
+  .airport.dest .airport-city {
+    margin-left: auto;
+  }
+  .route-arrow {
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 700;
+    padding: 0 6px;
   }
 
   /* Data Grid */
   .metrics {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-top: 16px;
+    gap: 14px;
+    margin-top: 14px;
   }
   .metric-box {
     background: rgba(11, 15, 25, 0.65);
     border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 16px 18px;
+    padding: 14px 16px;
   }
   .metric-label {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
   }
   .metric-value {
-    font-size: 32px;
+    font-size: 28px;
     font-weight: 700;
     color: #ffffff;
   }
   .metric-sub {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--muted);
-    margin-top: 4px;
+    margin-top: 3px;
   }
 
   /* Direction Compass Box */
@@ -183,8 +236,8 @@
     justify-content: space-between;
   }
   .compass-circle {
-    width: 64px;
-    height: 64px;
+    width: 58px;
+    height: 58px;
     border: 2px solid var(--accent);
     border-radius: 50%;
     display: flex;
@@ -193,7 +246,7 @@
     background: rgba(56, 189, 248, 0.08);
   }
   .arrow {
-    font-size: 32px;
+    font-size: 28px;
     color: var(--accent);
     line-height: 1;
     transition: transform 0.6s ease;
@@ -227,9 +280,27 @@
         <span><span class="live-dot"></span>Closest Overhead Aircraft</span>
         <span id="clock">--:--</span>
       </div>
-      <div class="callsign" id="callsign">SCANNING</div>
+      <div class="callsign-row">
+        <div class="callsign" id="callsign">SCANNING</div>
+        <div class="airline-name" id="airlineName"></div>
+      </div>
       <div class="model-name" id="model">Waiting for live ADS-B data...</div>
       <div class="reg-tag" id="regInfo">Radius: 25 NM</div>
+    </div>
+
+    <!-- Origin & Destination -->
+    <div class="route-box">
+      <div class="airport">
+        <div class="metric-label">Origin</div>
+        <div class="airport-code" id="originCode">---</div>
+        <div class="airport-city" id="originCity">Searching...</div>
+      </div>
+      <div class="route-arrow">✈</div>
+      <div class="airport dest">
+        <div class="metric-label">Destination</div>
+        <div class="airport-code" id="destCode">---</div>
+        <div class="airport-city" id="destCity">Searching...</div>
+      </div>
     </div>
 
     <div class="metrics">
@@ -268,7 +339,6 @@
   const SEARCH_RADIUS_NM = 25;   // Search radius in Nautical Miles
   const REFRESH_MS = 8000;       // Poll every 8 seconds
 
-  // Common ICAO aircraft type codes mapped to readable names
   const MODEL_NAMES = {
     A319: "Airbus A319", A320: "Airbus A320", A321: "Airbus A321",
     A20N: "Airbus A320neo", A21N: "Airbus A321neo", A332: "Airbus A330-200",
@@ -288,13 +358,13 @@
   };
 
   let lastHex = null;
+  let lastRouteCallsign = null;
 
   function toRad(deg) { return deg * Math.PI / 180; }
   function toDeg(rad) { return rad * 180 / Math.PI; }
 
-  // Calculate distance in Nautical Miles between two lat/lon points
   function calcDistanceNM(lat1, lon1, lat2, lon2) {
-    const R = 3440.065; // Earth radius in NM
+    const R = 3440.065;
     const dLat = toRad(lat2 - lat1);
     const dLon = toRad(lon2 - lon1);
     const a = Math.sin(dLat / 2) ** 2 +
@@ -302,7 +372,6 @@
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  // Calculate compass bearing from home to aircraft
   function calcBearing(lat1, lon1, lat2, lon2) {
     const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
     const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
@@ -315,6 +384,54 @@
     const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
                   "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
     return dirs[Math.round(deg / 22.5) % 16];
+  }
+
+  // Fetch origin & destination from adsbdb.com public callsign API
+  async function updateRoute(callsign, reg) {
+    const originCodeEl = document.getElementById("originCode");
+    const originCityEl = document.getElementById("originCity");
+    const destCodeEl = document.getElementById("destCode");
+    const destCityEl = document.getElementById("destCity");
+    const airlineEl = document.getElementById("airlineName");
+
+    // Skip lookup if callsign is missing or just matches tail registration (private GA flight)
+    if (!callsign || callsign === "UNKNOWN" || (reg && callsign.replace(/-/g, "") === reg.replace(/-/g, ""))) {
+      originCodeEl.textContent = "N/A";
+      originCityEl.textContent = "Private / Unscheduled";
+      destCodeEl.textContent = "N/A";
+      destCityEl.textContent = "No filed route";
+      airlineEl.textContent = "";
+      return;
+    }
+
+    originCodeEl.textContent = "...";
+    originCityEl.textContent = "Looking up...";
+    destCodeEl.textContent = "...";
+    destCityEl.textContent = "Looking up...";
+
+    try {
+      const res = await fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(callsign)}`);
+      if (!res.ok) throw new Error("Route not found");
+      const data = await res.json();
+      const route = data?.response?.flightroute;
+
+      if (route && route.origin && route.destination) {
+        originCodeEl.textContent = route.origin.iata_code || route.origin.icao_code || "---";
+        originCityEl.textContent = route.origin.municipality || route.origin.name || "";
+        destCodeEl.textContent = route.destination.iata_code || route.destination.icao_code || "---";
+        destCityEl.textContent = route.destination.municipality || route.destination.name || "";
+        airlineEl.textContent = route.airline?.name ? `• ${route.airline.name}` : "";
+        return;
+      }
+    } catch (e) {
+      // Fallback when route isn't in database
+    }
+
+    originCodeEl.textContent = "N/A";
+    originCityEl.textContent = "Route unavailable";
+    destCodeEl.textContent = "N/A";
+    destCityEl.textContent = "Private / Charter";
+    airlineEl.textContent = "";
   }
 
   // Fetch aircraft photo from Planespotters.net public API
@@ -360,7 +477,6 @@
     }
   }
 
-  // Fetch nearby aircraft from adsb.lol (with adsb.fi fallback)
   async function fetchClosestAircraft() {
     const endpoints = [
       `https://api.adsb.lol/v2/lat/${HOME_LAT}/lon/${HOME_LON}/dist/${SEARCH_RADIUS_NM}`,
@@ -374,7 +490,6 @@
         const json = await res.json();
         const list = json.ac || json.aircraft || [];
 
-        // Filter to airborne aircraft with valid coordinates and sort by closest distance
         const valid = list
           .filter(ac => typeof ac.lat === "number" && typeof ac.lon === "number" && ac.alt_baro !== "ground")
           .map(ac => {
@@ -400,10 +515,16 @@
 
     if (!plane) {
       lastHex = null;
+      lastRouteCallsign = null;
       document.getElementById("callsign").textContent = "CLEAR SKIES";
+      document.getElementById("airlineName").textContent = "";
       document.getElementById("model").textContent = `No aircraft within ${SEARCH_RADIUS_NM} NM`;
       document.getElementById("regInfo").textContent = "Waiting for next overhead flight...";
       document.getElementById("distanceBadge").textContent = "-- mi away";
+      document.getElementById("originCode").textContent = "---";
+      document.getElementById("originCity").textContent = "Waiting...";
+      document.getElementById("destCode").textContent = "---";
+      document.getElementById("destCity").textContent = "Waiting...";
       document.getElementById("altitude").textContent = "--";
       document.getElementById("vertRate").textContent = "Barometric";
       document.getElementById("speed").textContent = "--";
@@ -418,61 +539,30 @@
     }
 
     const hex = (plane.hex || "").trim();
-    const callsign = (plane.flight || plane.r || hex || "UNKNOWN").trim();
+    const rawFlight = (plane.flight || "").trim();
+    const reg = (plane.r || "").trim();
+    const callsign = rawFlight || reg || hex || "UNKNOWN";
     const typeCode = (plane.t || "").trim().toUpperCase();
     const fullModel = plane.desc || MODEL_NAMES[typeCode] || (typeCode ? `Type: ${typeCode}` : "Unknown Aircraft Model");
-    const reg = (plane.r || "").trim();
 
-    // Distance & Bearing from Home
     const distMiles = (plane._distNM * 1.15078).toFixed(1);
     const bearingDeg = typeof plane.dir === "number"
       ? Math.round(plane.dir)
       : calcBearing(HOME_LAT, HOME_LON, plane.lat, plane.lon);
     const bearingCompass = degToCompass(bearingDeg);
 
-    // Altitude & Vertical Rate
     const altFt = typeof plane.alt_baro === "number" ? `${plane.alt_baro.toLocaleString()} ft` : "N/A";
     const vr = plane.baro_rate || plane.geom_rate || 0;
     const vrText = vr > 150 ? `▲ Climbing (${vr} ft/m)` : vr < -150 ? `▼ Descending (${Math.abs(vr)} ft/m)` : "― Level flight";
 
-    // Speed
     const knots = typeof plane.gs === "number" ? Math.round(plane.gs) : null;
     const mph = knots !== null ? Math.round(knots * 1.15078) : "--";
 
-    // Track / Heading
     const trackDeg = typeof plane.track === "number" ? Math.round(plane.track) : null;
     const trackCompass = degToCompass(trackDeg);
 
-    // Update UI
     document.getElementById("callsign").textContent = callsign;
     document.getElementById("model").textContent = fullModel;
     document.getElementById("regInfo").textContent = [
       reg ? `Reg: ${reg}` : null,
       typeCode ? `ICAO: ${typeCode}` : null,
-      hex ? `Hex: ${hex.toUpperCase()}` : null
-    ].filter(Boolean).join("  •  ");
-
-    document.getElementById("distanceBadge").textContent = `${distMiles} mi away (${bearingCompass})`;
-    document.getElementById("altitude").textContent = altFt;
-    document.getElementById("vertRate").textContent = vrText;
-    document.getElementById("speed").textContent = knots !== null ? `${knots} kts` : "--";
-    document.getElementById("speedMph").textContent = `${mph} mph`;
-
-    document.getElementById("heading").textContent = trackDeg !== null ? `${trackDeg}° ${trackCompass}` : "--";
-    document.getElementById("bearingText").textContent = `Look ${bearingCompass} (${bearingDeg}°) from home`;
-    if (trackDeg !== null) {
-      document.getElementById("headingArrow").style.transform = `rotate(${trackDeg}deg)`;
-    }
-
-    // Only fetch a new photo when the closest plane changes
-    if (hex && hex !== lastHex) {
-      lastHex = hex;
-      updatePhoto(hex, reg);
-    }
-  }
-
-  refreshDashboard();
-  setInterval(refreshDashboard, REFRESH_MS);
-</script>
-</body>
-</html>
